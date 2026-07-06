@@ -55,7 +55,6 @@ struct _ImageState {
     double       drag_pan_x;
     double       drag_pan_y;
     bool         fit_applied;
-    bool         smooth_scale; /* true = bilinear, false = nearest-neighbour */
 };
 
 /* Minimap overlay */

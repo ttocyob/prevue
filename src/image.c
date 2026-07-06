@@ -143,7 +143,6 @@ image_load(PrevueApp *app, const char *abs_path)
     }
     s->orig_w = w;
     s->orig_h = h;
-    s->smooth_scale = true;   /* bilinear by default */
 
     evas_object_event_callback_add(app->win, EVAS_CALLBACK_MOUSE_WHEEL,
                                _mouse_wheel_cb, app);
