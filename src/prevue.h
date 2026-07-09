@@ -11,8 +11,8 @@
 #include <string.h>
 #include <math.h>
 
-#define MIN_WIN_W   200
-#define MIN_WIN_H   120
+#define MIN_WIN_W   320
+#define MIN_WIN_H   240
 #define PREVIEW_MAX_W  1280
 #define PREVIEW_MAX_H   720
 

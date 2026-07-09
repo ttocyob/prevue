@@ -159,7 +159,9 @@ image_load(PrevueApp *app, const char *abs_path)
     app->img   = s;
 
     const char *base = strrchr(abs_path, '/');
-    elm_win_title_set(app->win, base ? base + 1 : abs_path);
+    char title[PATH_MAX + 32];
+    snprintf(title, sizeof(title), "(%dx%d) %s", w, h, base ? base + 1 : abs_path);
+    elm_win_title_set(app->win, title);
 
     return true;
 }
