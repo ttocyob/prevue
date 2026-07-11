@@ -2,7 +2,6 @@
 #include <Ecore_File.h>
 #include "prevue.h"
 #include "image.h"
-#include "config.h"
 #include "ipc.h"
 #include "minimap.h"
 
@@ -11,11 +10,9 @@ _win_del_cb(void *data, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUS
 {
     PrevueApp *app = data;
 
-    config_save(app);
     ipc_server_shutdown(app);
     image_free(app->img);
     minimap_free(app);
-    free(app->config);
     free(app);
 
     elm_exit();
@@ -81,9 +78,6 @@ edje_scale_set(scale);
 
     PrevueApp *app = calloc(1, sizeof(PrevueApp));
 
-    /* Config (window position) */
-    app->config = config_load();
-
     /* Window */
     app->win = elm_win_add(NULL, "prevue", ELM_WIN_BASIC);
     elm_win_title_set(app->win, "Prevue");
@@ -99,17 +93,12 @@ ecore_event_handler_add(ELM_EVENT_CONFIG_ALL_CHANGED, _config_changed_cb, app);
     elm_win_resize_object_add(app->win, bg);
     evas_object_show(bg);
 
-    /* restore saved position from eet */
-    if (app->config->win_x || app->config->win_y)
-        evas_object_move(app->win, app->config->win_x, app->config->win_y);
-
     if (abs_path[0])
     {
         /* load the image and size the window to match */
         if (!image_load(app, abs_path))
         {
             fprintf(stderr, "prevue: failed to load: %s\n", abs_path);
-            free(app->config);
             free(app);
             elm_shutdown();
             return 1;
@@ -117,6 +106,7 @@ ecore_event_handler_add(ELM_EVENT_CONFIG_ALL_CHANGED, _config_changed_cb, app);
 
         image_window_fit(app);
         evas_object_show(app->win);
+elm_win_center(app->win, EINA_TRUE, EINA_TRUE);
         image_recalc(app);
     }
     else
@@ -124,6 +114,7 @@ ecore_event_handler_add(ELM_EVENT_CONFIG_ALL_CHANGED, _config_changed_cb, app);
         /* no image - open at minimum size, IPC ready */
         evas_object_resize(app->win, MIN_WIN_W, MIN_WIN_H);
         evas_object_show(app->win);
+elm_win_center(app->win, EINA_TRUE, EINA_TRUE);
     }
 
     /* resize callback */

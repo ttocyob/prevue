@@ -36,7 +36,6 @@
 
 typedef struct _ImageState  ImageState;
 typedef struct _MinimapData MinimapData;
-typedef struct _ConfigData  ConfigData;
 typedef struct _PrevueApp   PrevueApp;
 
 /* Current image and view state — all geometry lives here */
@@ -64,12 +63,6 @@ struct _MinimapData {
     bool         visible;
 };
 
-/* EET-persisted config — window position only */
-struct _ConfigData {
-    int  win_x;
-    int  win_y;
-};
-
 /* Central application context */
 struct _PrevueApp {
     /* UI */
@@ -79,7 +72,6 @@ struct _PrevueApp {
     /* State */
     ImageState   *img;      /* NULL when no image is loaded         */
     MinimapData  *minimap;
-    ConfigData   *config;
 };
 
 #endif /* PREVUE_H */

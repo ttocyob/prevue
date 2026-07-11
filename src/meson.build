@@ -2,7 +2,6 @@ executable('prevue',
   sources      : files(
     'main.c',
     'image.c',
-    'config.c',
     'minimap.c',
     'ipc.c',
   ),
