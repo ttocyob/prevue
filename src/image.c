@@ -215,7 +215,7 @@ image_recalc(PrevueApp *app)
     /* Snap to fit on first recalc only */
     if (!s->fit_applied)
     {
-        s->zoom = s->fit_zoom;
+        s->zoom = (s->fit_zoom > 1.0) ? 1.0 : s->fit_zoom;
         s->fit_applied = true;
     }
 
