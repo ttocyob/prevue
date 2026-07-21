@@ -19,6 +19,17 @@ _win_del_cb(void *data, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUS
 }
 
 static void
+_key_down_cb(void *data, Evas *e EINA_UNUSED,
+             Evas_Object *obj EINA_UNUSED, void *event_info)
+{
+    PrevueApp *app = data;
+    Evas_Event_Key_Down *ev = event_info;
+
+    if (!strcmp(ev->key, "Escape"))
+        evas_object_smart_callback_call(app->win, "delete,request", NULL);
+}
+
+static void
 _win_resize_cb(void *data, Evas *e EINA_UNUSED,
                Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
 {
@@ -116,6 +127,10 @@ elm_win_center(app->win, EINA_TRUE, EINA_TRUE);
         evas_object_show(app->win);
 elm_win_center(app->win, EINA_TRUE, EINA_TRUE);
     }
+
+    /* escape key to close app */
+    evas_object_event_callback_add(app->win, EVAS_CALLBACK_KEY_DOWN,
+                               _key_down_cb, app);
 
     /* resize callback */
     evas_object_event_callback_add(app->win, EVAS_CALLBACK_RESIZE,

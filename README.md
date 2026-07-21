@@ -19,6 +19,8 @@ Prevue is a minimal, single-instance image previewer built on the Enlightenment 
 - Minimap overlay with draggable viewport indicator when in zoom
 - Single-instance IPC: opening a second file forwards it to the running instance
 
+Esc closes the window.
+
 ## Dependencies
 
 - [EFL](https://www.enlightenment.org) — Elementary, Evas, Edje, Ecore, Ecore-Ipc, Eet

@@ -212,7 +212,6 @@ image_recalc(PrevueApp *app)
      * fit_zoom must be able to represent that, or zoom snaps to 1.0
      * instead of following the window. */
 
-    /* Snap to fit on first recalc only */
     if (!s->fit_applied)
     {
         s->zoom = (s->fit_zoom > 1.0) ? 1.0 : s->fit_zoom;
