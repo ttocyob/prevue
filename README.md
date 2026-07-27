@@ -16,7 +16,7 @@ Prevue is a minimal, single-instance image previewer built on the Enlightenment 
 - Opens images at 1:1 for files up to 1280×720, larger images scale down proportionally to fit
 - Mouse wheel zoom
 - Mouse drag to pan left/top/right/bottom
-- Minimap overlay with draggable viewport indicator when in zoom
+- Minimap overlay with draggable viewport indicator when in zoom (Edje-based)
 - Single-instance IPC: opening a second file forwards it to the running instance
 
 Esc closes the window.
