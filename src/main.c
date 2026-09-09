@@ -1,6 +1,7 @@
 #include <Elementary.h>
 #include <Ecore_File.h>
 #include "prevue.h"
+#include "prevue_version.h"
 #include "image.h"
 #include "ipc.h"
 #include "minimap.h"
@@ -64,6 +65,15 @@ EAPI_MAIN int
 elm_main(int argc, char **argv)
 {
     char abs_path[PATH_MAX] = {0};
+
+    for (int i = 1; i < argc; i++)
+    {
+        if (!strcmp(argv[i], "--version") || !strcmp(argv[i], "-v"))
+        {
+            puts("prevue " PREVUE_VERSION);
+            return 0;
+        }
+    }
 
     /* if path is given, resolve it and try to forward to a running instance */
     if (argc >= 2)
