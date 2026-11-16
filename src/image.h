@@ -52,6 +52,13 @@ void image_zoom_by(PrevueApp *app, double delta, int cx, int cy);
 void image_free(ImageState *img);
 
 /**
+ * Apply a (clamped) UI scale from an Elementary config change. Re-fits the
+ * window and resets zoom only if scale differs from app->scale; returns
+ * whether it did.
+ */
+bool image_scale_update(PrevueApp *app, double scale);
+
+/**
  * Replace the current image with a new file path.
  * Frees the old ImageState, loads the new one, fits the window,
  * and recalcs. Called by the IPC handler when a new file arrives.

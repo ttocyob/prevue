@@ -76,6 +76,7 @@ struct _PrevueApp {
 
     /* State */
     ImageState   *img;      /* NULL when no image is loaded         */
+    double        scale;    /* UI scale currently applied (edje)    */
     MinimapData  *minimap;
 };
 

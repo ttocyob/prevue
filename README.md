@@ -18,6 +18,7 @@ Prevue is a minimal, single-instance image previewer built on the Enlightenment 
 - Mouse drag to pan left/top/right/bottom
 - Minimap overlay with draggable viewport indicator when in zoom (Edje-based)
 - Single-instance IPC: opening a second file forwards it to the running instance
+- Edje (`.edj`) previews: shows the first group in the file, animations included
 
 Esc closes the window.
 
@@ -54,7 +55,7 @@ Only one Prevue instance ever runs. Opening a file checks for a running instance
 
 Set `PREVUE_TIMING=1` to print per-stage timings (IPC probe, header read, decode, first frame) to stderr. Nothing is printed otherwise.
 
-Supported formats depend on the EFL loaders available on your system. Common formats include JPEG, PNG, GIF, WebP, and SVG. Video files with embedded thumbnails may also render depending on your EFL build.
+Supported formats depend on the EFL loaders available on your system. Common formats include JPEG, PNG, GIF, WebP, and SVG. Edje files (`.edj`) open on their first group, which is shown in the window title; if the group has animations, they play. Video files with embedded thumbnails may also render depending on your EFL build.
 
 ## License
 

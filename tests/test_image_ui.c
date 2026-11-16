@@ -116,6 +116,34 @@ test_edje_load(const char *edj)
     _app_free(app);
 }
 
+/* A config broadcast that doesn't change the scale must keep the user's
+ * zoom; a real scale change re-fits. */
+static void
+test_scale_update_keeps_zoom(const char *png)
+{
+    PrevueApp *app = _app_new();
+    app->scale = 1.0;
+
+    CHECK(image_load(app, png), "load %s", png);
+    image_window_fit(app);
+    image_recalc(app);
+    double fit = app->img->zoom;
+
+    image_zoom_by(app, 1.0, 0, 0);
+    double zoomed = app->img->zoom;
+    CHECK(zoomed > fit, "zoom_by did not zoom in");
+
+    CHECK(!image_scale_update(app, 1.0), "unchanged scale reported a change");
+    CHECK(app->img->zoom == zoomed,
+          "unchanged scale reset zoom %.3f -> %.3f", zoomed, app->img->zoom);
+
+    CHECK(image_scale_update(app, 1.5), "scale change not applied");
+    CHECK(app->img->zoom != zoomed, "scale change did not re-fit");
+
+    image_scale_update(app, 1.0);   /* restore global edje scale */
+    _app_free(app);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -130,6 +158,7 @@ main(int argc, char **argv)
 
     test_wheel_after_replace(argv[1]);
     test_edje_load(argv[2]);
+    test_scale_update_keeps_zoom(argv[1]);
 
     elm_shutdown();
 

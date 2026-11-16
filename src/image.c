@@ -378,6 +378,25 @@ image_free(ImageState *img)
 }
 
 bool
+image_scale_update(PrevueApp *app, double scale)
+{
+    /* Elementary re-broadcasts CONFIG_ALL_CHANGED without any real change
+     * (e.g. a few seconds after startup); only an actual scale change may
+     * re-fit, or the user's zoom gets thrown away. */
+    if (scale == app->scale) return false;
+    app->scale = scale;
+
+    edje_scale_set(scale);
+    if (app->img)
+    {
+        app->img->fit_applied = false;   /* force re-snap to new fit_zoom */
+        image_window_fit(app);
+        image_recalc(app);
+    }
+    return true;
+}
+
+bool
 image_replace(PrevueApp *app, const char *abs_path)
 {
     if (app->image)

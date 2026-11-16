@@ -51,21 +51,11 @@ _win_resize_cb(void *data, Evas *e EINA_UNUSED,
 static Eina_Bool
 _config_changed_cb(void *data, int type EINA_UNUSED, void *event EINA_UNUSED)
 {
-    static double last_scale = 0.0;
     PrevueApp *app = data;
 
     double scale = elm_config_scale_get();
     if (scale < 1.0 || scale > 2.0) scale = 1.0;
-    if (scale == last_scale) return ECORE_CALLBACK_PASS_ON;
-    last_scale = scale;
-
-    edje_scale_set(scale);
-    if (app->img)
-    {
-        app->img->fit_applied = false;   /* force re-snap to new fit_zoom */
-        image_window_fit(app);
-        image_recalc(app);
-    }
+    image_scale_update(app, scale);
 
     return ECORE_CALLBACK_PASS_ON;
 }
@@ -116,6 +106,7 @@ edje_scale_set(scale);
     elm_policy_set(ELM_POLICY_QUIT, ELM_POLICY_QUIT_LAST_WINDOW_CLOSED);
 
     PrevueApp *app = calloc(1, sizeof(PrevueApp));
+    app->scale = scale;   /* what edje_scale_set() got above */
 
     /* Window */
     app->win = elm_win_add(NULL, "prevue", ELM_WIN_BASIC);
