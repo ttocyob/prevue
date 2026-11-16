@@ -26,6 +26,10 @@
 #define MINIMAP_H   70
 #define MINIMAP_MARGIN  12
 
+/* Fallback size for .edj groups that declare no min size */
+#define EDJE_DEFAULT_W  640
+#define EDJE_DEFAULT_H  480
+
 /* IPC */
 #define IPC_SERVER_NAME  "prevue"
 #define IPC_PORT         13731
@@ -41,6 +45,7 @@ typedef struct _PrevueApp   PrevueApp;
 /* Current image and view state — all geometry lives here */
 struct _ImageState {
     char        *path;      /* strdup'd file path                  */
+    char        *group;     /* edje group for .edj files, else NULL */
     int          orig_w;    /* original pixel dimensions           */
     int          orig_h;
     double       zoom;      /* current zoom factor (1.0 = fit)     */

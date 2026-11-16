@@ -1,6 +1,12 @@
 #include "ipc.h"
 #include "image.h"
 #include <Ecore_Ipc.h>
+#include <Ecore_Con.h>
+#include <errno.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <unistd.h>
 #include "timing.h"
 
 typedef struct {
@@ -174,10 +180,43 @@ ipc_client_send_to(const char *name, int port, const char *abs_path,
     return (bool)ack_received;
 }
 
+bool
+ipc_stale_socket_remove(const char *name, int port)
+{
+    bool removed = false;
+    char *path = ecore_con_local_path_new(EINA_TRUE, name, port);
+    if (!path) return false;
+
+    struct stat st;
+    struct sockaddr_un sa = { .sun_family = AF_UNIX };
+    if (stat(path, &st) == 0 && S_ISSOCK(st.st_mode) &&
+        strlen(path) < sizeof(sa.sun_path))
+    {
+        strcpy(sa.sun_path, path);
+        int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+        if (fd >= 0)
+        {
+            /* Only a socket nobody is listening on refuses connections */
+            if (connect(fd, (struct sockaddr *)&sa, sizeof(sa)) != 0 &&
+                errno == ECONNREFUSED)
+                removed = (unlink(path) == 0);
+            close(fd);
+        }
+    }
+    free(path);
+    return removed;
+}
+
 void
 ipc_server_init(PrevueApp *app)
 {
     ecore_ipc_init();
+
+    /* A crashed/killed instance leaves its socket file behind. EFL's unix
+     * server is meant to replace such a file, but on Linux its bind loop
+     * gives up after unlinking it, leaving this instance silently not
+     * listening (so later launches can't forward to it). Clear it first. */
+    ipc_stale_socket_remove(IPC_SERVER_NAME, IPC_PORT);
 
     _server = ecore_ipc_server_add(ECORE_IPC_LOCAL_SYSTEM,
                                    IPC_SERVER_NAME, IPC_PORT, app);

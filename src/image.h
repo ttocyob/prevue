@@ -13,6 +13,18 @@
 bool image_load(PrevueApp *app, const char *abs_path);
 
 /**
+ * True if Elementary will load path as an edje file (".edj" extension).
+ */
+bool image_is_edje(const char *path);
+
+/**
+ * Pick the group to preview from an .edj file: the first collection
+ * listed in the file. Returns a malloc'd string, or NULL if the file has
+ * no groups or cannot be read.
+ */
+char *image_edje_group_pick(const char *path);
+
+/**
  * Resize the window to match the loaded image, respecting PREVIEW_MAX_W/H
  * and MIN_WIN_W/H. Images within the preview ceiling open at 1:1.
  * Larger images are scaled down proportionally to fit within the ceiling.

@@ -21,4 +21,11 @@ void minimap_hide(PrevueApp *app);
  */
 void minimap_free(PrevueApp *app);
 
+/**
+ * Fit orig_w x orig_h inside box_w x box_h keeping aspect ratio
+ * (each side at least 1px). Used for the minimap box and thumbnail.
+ */
+void minimap_thumb_size(int orig_w, int orig_h, int box_w, int box_h,
+                        int *out_w, int *out_h);
+
 #endif /* PREVUE_MINIMAP_H */

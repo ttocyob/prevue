@@ -27,6 +27,13 @@ bool ipc_client_send_to(const char *name, int port, const char *abs_path,
                         double timeout);
 
 /**
+ * Remove the LOCAL_SYSTEM socket file for name/port if it exists but
+ * nothing is listening on it (left behind by a crashed instance).
+ * Returns true if a stale file was removed. Exposed for tests.
+ */
+bool ipc_stale_socket_remove(const char *name, int port);
+
+/**
  * Start the IPC server for this instance.
  * Incoming OPEN commands call image_replace() on app.
  */

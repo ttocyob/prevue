@@ -1,0 +1,138 @@
+/* Window-level tests (need a display; exit 77 = skipped otherwise).
+ * argv[1]: a PNG image, argv[2]: an .edj with group "prevue/minimap". */
+
+#include "prevue.h"
+#include <Ecore_Input.h>
+#include <Ecore_Evas.h>
+#include "image.h"
+#include "minimap.h"
+
+static int failures = 0;
+
+#define CHECK(cond, ...) do {                                   \
+    if (!(cond)) {                                              \
+        failures++;                                             \
+        fprintf(stderr, "FAIL %s:%d: ", __FILE__, __LINE__);    \
+        fprintf(stderr, __VA_ARGS__);                           \
+        fputc('\n', stderr);                                    \
+    }                                                           \
+} while (0)
+
+static PrevueApp *
+_app_new(void)
+{
+    PrevueApp *app = calloc(1, sizeof(PrevueApp));
+    app->win = elm_win_add(NULL, "prevue-test", ELM_WIN_BASIC);
+    evas_object_resize(app->win, 640, 480);
+    evas_object_show(app->win);
+    return app;
+}
+
+/* let the window get mapped/configured and the canvas settle */
+static void
+_settle(PrevueApp *app)
+{
+    Evas *e = evas_object_evas_get(app->win);
+    for (int i = 0; i < 20; i++)
+    {
+        ecore_main_loop_iterate();
+        evas_smart_objects_calculate(e);
+        evas_norender(e);
+    }
+}
+
+static void
+_app_free(PrevueApp *app)
+{
+    minimap_free(app);
+    image_free(app->img);
+    evas_object_del(app->win);
+    free(app);
+}
+
+/* One wheel notch must zoom exactly one ZOOM_STEP, no matter how many
+ * images were loaded into the window before (image_replace). */
+static void
+test_wheel_after_replace(const char *png)
+{
+    PrevueApp *app = _app_new();
+    Evas *e = evas_object_evas_get(app->win);
+
+    CHECK(image_load(app, png), "load %s", png);
+    image_window_fit(app);
+    image_recalc(app);
+    CHECK(image_replace(app, png), "replace 1");
+    CHECK(image_replace(app, png), "replace 2");
+    _settle(app);
+
+    int w, h;
+    evas_object_geometry_get(app->win, NULL, NULL, &w, &h);
+    double before = app->img->zoom;
+
+    /* Post the wheel notch the way real input arrives: an ecore input
+     * event for this window, delivered through ecore_input_evas. */
+    Ecore_Window xwin = ecore_evas_window_get(ecore_evas_ecore_evas_get(e));
+    Ecore_Event_Mouse_Wheel *ev = calloc(1, sizeof(*ev));
+    ev->window = ev->event_window = ev->root_window = xwin;
+    ev->timestamp = (unsigned int)(ecore_loop_time_get() * 1000);
+    ev->z = -1;                                       /* one notch in */
+    ev->x = w / 2;  ev->y = h / 2;
+    ev->root.x = w / 2;  ev->root.y = h / 2;
+    ecore_event_add(ECORE_EVENT_MOUSE_WHEEL, ev, NULL, NULL);
+    _settle(app);
+
+    double delta = app->img->zoom - before;
+    CHECK(fabs(delta - ZOOM_STEP) < 1e-9,
+          "after 2 replaces one wheel notch zoomed by %.3f, want %.3f",
+          delta, ZOOM_STEP);
+
+    _app_free(app);
+}
+
+static void
+test_edje_load(const char *edj)
+{
+    PrevueApp *app = _app_new();
+
+    CHECK(image_load(app, edj), "load %s", edj);
+    if (app->img)
+    {
+        CHECK(app->img->group && !strcmp(app->img->group, "prevue/minimap"),
+              "group: %s", app->img->group ? app->img->group : "(null)");
+        CHECK(app->img->orig_w == 90 && app->img->orig_h == 70,
+              "edje min size: got %dx%d, want 90x70",
+              app->img->orig_w, app->img->orig_h);
+
+        const char *title = elm_win_title_get(app->win);
+        CHECK(title && strstr(title, "[prevue/minimap]"), "title: %s", title);
+
+        image_window_fit(app);
+        image_recalc(app);
+        /* zoom far past fit: builds the minimap with an edje thumbnail */
+        image_zoom_by(app, ZOOM_MAX, 0, 0);
+        CHECK(app->minimap && app->minimap->thumb, "minimap not created");
+    }
+
+    _app_free(app);
+}
+
+int
+main(int argc, char **argv)
+{
+    if (argc < 3) { fprintf(stderr, "usage: %s img.png file.edj\n", argv[0]); return 2; }
+    if (!getenv("DISPLAY") && !getenv("WAYLAND_DISPLAY"))
+    {
+        fprintf(stderr, "no display: skipping\n");
+        return 77;
+    }
+
+    elm_init(argc, argv);
+
+    test_wheel_after_replace(argv[1]);
+    test_edje_load(argv[2]);
+
+    elm_shutdown();
+
+    if (failures) fprintf(stderr, "%d check(s) failed\n", failures);
+    return failures ? 1 : 0;
+}

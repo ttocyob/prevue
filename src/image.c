@@ -127,53 +127,113 @@ _mouse_up_cb(void *data, Evas *e EINA_UNUSED,
 /* ------------------------------------------------------------------ */
 
 bool
+image_is_edje(const char *path)
+{
+    /* same test Elementary uses to switch elm_image into edje mode */
+    return path && eina_str_has_extension(path, ".edj");
+}
+
+char *
+image_edje_group_pick(const char *path)
+{
+    Eina_List *groups = edje_file_collection_list(path);
+    if (!groups) return NULL;
+
+    char *group = strdup(eina_list_data_get(groups));
+    edje_file_collection_list_free(groups);
+    return group;
+}
+
+/* Native size of an edje group: its declared min size, else the size its
+ * contents need, else a fixed fallback (groups may be fully scalable). */
+static void
+_edje_size_get(Evas_Object *img_obj, int *w, int *h)
+{
+    *w = *h = 0;
+    elm_image_object_size_get(img_obj, w, h);
+    if (*w > 0 && *h > 0) return;
+
+    Evas_Object *edje = elm_image_object_get(img_obj);
+    if (edje) edje_object_size_min_calc(edje, w, h);
+    if (*w > 0 && *h > 0) return;
+
+    *w = EDJE_DEFAULT_W;
+    *h = EDJE_DEFAULT_H;
+}
+
+bool
 image_load(PrevueApp *app, const char *abs_path)
 {
-    Evas_Object *img_obj = elm_image_add(app->win);
-    if (!img_obj) return false;
+    char *group = NULL;
 
-    if (timing_enabled())
+    if (image_is_edje(abs_path))
+    {
+        group = image_edje_group_pick(abs_path);
+        if (!group)
+        {
+            fprintf(stderr, "image_load: no groups in edje file: %s\n", abs_path);
+            return false;
+        }
+    }
+
+    Evas_Object *img_obj = elm_image_add(app->win);
+    if (!img_obj) { free(group); return false; }
+
+    if (timing_enabled() && !group)
         evas_object_smart_callback_add(img_obj, "load,ready",
                                        _timing_load_ready_cb, NULL);
 
     timing_mark("image_load: elm_image_file_set start");
-    if (!elm_image_file_set(img_obj, abs_path, NULL))
+    if (!elm_image_file_set(img_obj, abs_path, group))
     {
         evas_object_del(img_obj);
         fprintf(stderr, "image_load: elm_image_file_set failed: %s\n", abs_path);
+        free(group);
         return false;
     }
 
     timing_mark("image_load: elm_image_file_set done (header read)");
+    /* edje files load synchronously: there is no "load,ready" to wait for */
+    if (group && timing_enabled()) _timing_load_ready_cb(NULL, img_obj, NULL);
 
     elm_image_no_scale_set(img_obj, EINA_TRUE);
     elm_image_resizable_set(img_obj, EINA_TRUE, EINA_TRUE);
 
-    ImageState *s = calloc(1, sizeof(ImageState));
-    s->path   = strdup(abs_path);
-    s->zoom   = 1.0;
-    s->pan_x  = 0.0;
-    s->pan_y  = 0.0;
-
     int w = 0, h = 0;
-    elm_image_object_size_get(img_obj, &w, &h);
-    if (w <= 0 || h <= 0)
+    if (group)
+        _edje_size_get(img_obj, &w, &h);
+    else
     {
-        Evas_Object *internal = elm_image_object_get(img_obj);
-        if (internal)
-            evas_object_image_size_get(internal, &w, &h);
+        elm_image_object_size_get(img_obj, &w, &h);
+        if (w <= 0 || h <= 0)
+        {
+            Evas_Object *internal = elm_image_object_get(img_obj);
+            if (internal)
+                evas_object_image_size_get(internal, &w, &h);
+        }
     }
     if (w <= 0 || h <= 0)
     {
         fprintf(stderr, "image_load: could not determine image size: %s\n", abs_path);
-        free(s->path);
-        free(s);
+        free(group);
         evas_object_del(img_obj);
         return false;
     }
+
+    ImageState *s = calloc(1, sizeof(ImageState));
+    s->path   = strdup(abs_path);
+    s->group  = group;
+    s->zoom   = 1.0;
+    s->pan_x  = 0.0;
+    s->pan_y  = 0.0;
     s->orig_w = w;
     s->orig_h = h;
 
+    /* The wheel callback lives on the window, which outlives each image:
+     * drop any previous registration so image_replace() doesn't stack
+     * them (N stacked callbacks = N zoom steps per wheel notch). */
+    evas_object_event_callback_del_full(app->win, EVAS_CALLBACK_MOUSE_WHEEL,
+                                        _mouse_wheel_cb, app);
     evas_object_event_callback_add(app->win, EVAS_CALLBACK_MOUSE_WHEEL,
                                _mouse_wheel_cb, app);
     evas_object_event_callback_add(img_obj, EVAS_CALLBACK_MOUSE_DOWN,
@@ -189,8 +249,13 @@ image_load(PrevueApp *app, const char *abs_path)
     app->img   = s;
 
     const char *base = strrchr(abs_path, '/');
-    char title[PATH_MAX + 32];
-    snprintf(title, sizeof(title), "(%dx%d) %s", w, h, base ? base + 1 : abs_path);
+    char title[PATH_MAX * 2 + 32];
+    if (group)
+        snprintf(title, sizeof(title), "(%dx%d) %s [%s]", w, h,
+                 base ? base + 1 : abs_path, group);
+    else
+        snprintf(title, sizeof(title), "(%dx%d) %s", w, h,
+                 base ? base + 1 : abs_path);
     elm_win_title_set(app->win, title);
 
     return true;
@@ -266,7 +331,7 @@ image_recalc(PrevueApp *app)
      * comparing against a hardcoded 1.0 here would wrongly trigger
      * nearest-neighbour on a freshly-opened image at high E-scale. */
     Evas_Object *internal = elm_image_object_get(app->image);
-    if (internal)
+    if (internal && !s->group)   /* edje objects have no smooth scaling */
     {
         Eina_Bool smooth = (s->zoom <= s->fit_zoom + 0.001) ? EINA_TRUE : EINA_FALSE;
         evas_object_image_smooth_scale_set(internal, smooth);
@@ -308,6 +373,7 @@ image_free(ImageState *img)
 {
     if (!img) return;
     free(img->path);
+    free(img->group);
     free(img);
 }
 

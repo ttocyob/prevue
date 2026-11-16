@@ -7,6 +7,7 @@ cc = meson.get_compiler('c')
 
 deps = [ dependency('ecore'),
          dependency('ecore-ipc', version : efl_version),
+         dependency('ecore-con', version : efl_version),
          dependency('evas', version : efl_version),
          dependency('edje', version : efl_version),
          dependency('elementary', version : efl_version),

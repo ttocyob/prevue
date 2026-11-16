@@ -169,6 +169,58 @@ test_server(SrvMode mode, const char *tag)
     free(sock);
 }
 
+static void
+_make_stale(const char *path)
+{
+    struct sockaddr_un sa = { .sun_family = AF_UNIX };
+    snprintf(sa.sun_path, sizeof(sa.sun_path), "%s", path);
+    unlink(path);
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    CHECK(fd >= 0 && bind(fd, (struct sockaddr *)&sa, sizeof(sa)) == 0,
+          "could not create stale socket %s", path);
+    close(fd);
+}
+
+/* ipc_stale_socket_remove(): removes a dead socket file so the server can
+ * bind and receive forwards, and never touches a live one. */
+static void
+test_stale_socket_remove(void)
+{
+    char name[64];
+    bool ok;
+    _service_name(name, sizeof(name), "cleanup");
+    char *path = ecore_con_local_path_new(EINA_TRUE, name, PORT);
+
+    unlink(path);
+    CHECK(!ipc_stale_socket_remove(name, PORT), "missing file: nothing to remove");
+
+    _make_stale(path);
+    CHECK(ipc_stale_socket_remove(name, PORT), "stale file: expected removal");
+    CHECK(access(path, F_OK) != 0, "stale file still present");
+
+    /* after cleanup a fresh server binds and receives forwards */
+    FakeServer fs = { .mode = SRV_ACK };
+    Ecore_Ipc_Server *srv =
+        ecore_ipc_server_add(ECORE_IPC_LOCAL_SYSTEM, name, PORT, NULL);
+    Ecore_Event_Handler *h =
+        ecore_event_handler_add(ECORE_IPC_EVENT_CLIENT_DATA, _fake_data_cb, &fs);
+    ecore_main_loop_iterate();
+
+    /* live socket: must be left alone */
+    CHECK(!ipc_stale_socket_remove(name, PORT), "live socket: must not remove");
+    CHECK(access(path, F_OK) == 0, "live socket file was removed");
+
+    _timed_send(name, "/tmp/after-cleanup.png", &ok);
+    CHECK(ok, "forward after cleanup failed");
+
+    ecore_event_handler_del(h);
+    if (srv) ecore_ipc_server_del(srv);
+    ecore_main_loop_iterate();
+    unlink(path);
+    free(path);
+    printf("stale cleanup:  ok\n");
+}
+
 int
 main(void)
 {
@@ -181,6 +233,7 @@ main(void)
     test_server(SRV_ACK,    "ack server:");
     test_server(SRV_SILENT, "silent server:");
     test_server(SRV_DROP,   "drop server:");
+    test_stale_socket_remove();
 
     ecore_ipc_shutdown();
     ecore_con_shutdown();
