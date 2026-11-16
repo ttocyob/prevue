@@ -1,5 +1,28 @@
 #include "image.h"
 #include "minimap.h"
+#include "timing.h"
+
+/* ------------------------------------------------------------------ */
+/* Opt-in timing hooks (PREVUE_TIMING=1). Not registered otherwise.     */
+/* ------------------------------------------------------------------ */
+
+static void
+_timing_render_post_cb(void *data, Evas *e, void *event_info EINA_UNUSED)
+{
+    timing_mark("first frame rendered with image");
+    evas_event_callback_del_full(e, EVAS_CALLBACK_RENDER_POST,
+                                 _timing_render_post_cb, data);
+}
+
+static void
+_timing_load_ready_cb(void *data EINA_UNUSED, Evas_Object *obj,
+                      void *event_info EINA_UNUSED)
+{
+    timing_mark("image decoded (load,ready)");
+    evas_event_callback_add(evas_object_evas_get(obj),
+                            EVAS_CALLBACK_RENDER_POST,
+                            _timing_render_post_cb, NULL);
+}
 
 /* ------------------------------------------------------------------ */
 /* Internal helpers                                                     */
@@ -109,12 +132,19 @@ image_load(PrevueApp *app, const char *abs_path)
     Evas_Object *img_obj = elm_image_add(app->win);
     if (!img_obj) return false;
 
+    if (timing_enabled())
+        evas_object_smart_callback_add(img_obj, "load,ready",
+                                       _timing_load_ready_cb, NULL);
+
+    timing_mark("image_load: elm_image_file_set start");
     if (!elm_image_file_set(img_obj, abs_path, NULL))
     {
         evas_object_del(img_obj);
         fprintf(stderr, "image_load: elm_image_file_set failed: %s\n", abs_path);
         return false;
     }
+
+    timing_mark("image_load: elm_image_file_set done (header read)");
 
     elm_image_no_scale_set(img_obj, EINA_TRUE);
     elm_image_resizable_set(img_obj, EINA_TRUE, EINA_TRUE);

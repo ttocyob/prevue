@@ -5,6 +5,15 @@
 #include "image.h"
 #include "ipc.h"
 #include "minimap.h"
+#include "timing.h"
+
+static void
+_timing_first_render_cb(void *data, Evas *e, void *event_info EINA_UNUSED)
+{
+    timing_mark("first canvas frame rendered (any content)");
+    evas_event_callback_del_full(e, EVAS_CALLBACK_RENDER_POST,
+                                 _timing_first_render_cb, data);
+}
 
 static void
 _win_del_cb(void *data, Evas_Object *obj EINA_UNUSED, void *event_info EINA_UNUSED)
@@ -66,6 +75,9 @@ elm_main(int argc, char **argv)
 {
     char abs_path[PATH_MAX] = {0};
 
+    timing_init();
+    timing_mark("main entered");
+
     for (int i = 1; i < argc; i++)
     {
         if (!strcmp(argv[i], "--version") || !strcmp(argv[i], "-v"))
@@ -84,12 +96,18 @@ elm_main(int argc, char **argv)
             return 1;
         }
 
+        timing_mark("ipc probe start");
         if (ipc_client_send(abs_path))
+        {
+            timing_mark("ipc probe: forwarded to running instance");
             return 0;
+        }
+        timing_mark("ipc probe: no running instance");
     }
 
     /* no running instance - initiate it */
     elm_init(argc, argv);
+    timing_mark("elm_init done");
 
 double scale = elm_config_scale_get();
 if (scale < 1.0 || scale > 2.0) scale = 1.0;
@@ -105,6 +123,10 @@ edje_scale_set(scale);
     elm_win_autodel_set(app->win, EINA_TRUE);
     evas_object_size_hint_min_set(app->win, MIN_WIN_W, MIN_WIN_H);
     evas_object_smart_callback_add(app->win, "delete,request", _win_del_cb, app);
+    if (timing_enabled())
+        evas_event_callback_add(evas_object_evas_get(app->win),
+                                EVAS_CALLBACK_RENDER_POST,
+                                _timing_first_render_cb, NULL);
 ecore_event_handler_add(ELM_EVENT_CONFIG_ALL_CHANGED, _config_changed_cb, app);
 
     /* set the canvas bg: there must be another way to override elm_bg than using a rect */
@@ -129,6 +151,7 @@ ecore_event_handler_add(ELM_EVENT_CONFIG_ALL_CHANGED, _config_changed_cb, app);
         evas_object_show(app->win);
 elm_win_center(app->win, EINA_TRUE, EINA_TRUE);
         image_recalc(app);
+        timing_mark("window shown (image pending decode/render)");
     }
     else
     {
@@ -148,6 +171,7 @@ elm_win_center(app->win, EINA_TRUE, EINA_TRUE);
 
     /* initiate the IPC server */
     ipc_server_init(app);
+    timing_mark("ipc server up, entering main loop");
 
     elm_run();
     elm_shutdown();

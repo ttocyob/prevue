@@ -1,10 +1,13 @@
 #include "ipc.h"
 #include "image.h"
 #include <Ecore_Ipc.h>
+#include "timing.h"
 
 typedef struct {
-    Eina_Bool    *ack;
-    Ecore_Timer **timer;
+    Eina_Bool         *ack;
+    Ecore_Timer      **timer;
+    Ecore_Ipc_Server  *srv;   /* the connection we are waiting on        */
+    Eina_Bool          gone;  /* dial failed / connection closed         */
 } ClientWaitCtx;
 
 static Ecore_Ipc_Server        *_server  = NULL;
@@ -45,7 +48,9 @@ _client_data_cb(void *data, int type EINA_UNUSED, void *event)
 
     fprintf(stdout, "prevue: IPC received: %s\n", path);
 
+    timing_mark("ipc: open request received");
     image_replace(app, path);
+    timing_mark("ipc: image_replace done (image pending decode/render)");
 
     /* Raise the window to the top — the sender is waiting for us to appear */
     elm_win_raise(app->win);
@@ -75,6 +80,23 @@ _server_data_cb(void *data, int type EINA_UNUSED, void *event)
     return ECORE_CALLBACK_PASS_ON;
 }
 
+/* ecore_ipc_server_connect() dials asynchronously: for LOCAL_SYSTEM it
+ * returns a handle even when no instance is listening, and reports the
+ * failed dial later as SERVER_DEL. Without this handler the client would
+ * sit out the full ACK timeout on every cold start. */
+static Eina_Bool
+_server_del_cb(void *data, int type EINA_UNUSED, void *event)
+{
+    ClientWaitCtx *ctx = data;
+    Ecore_Ipc_Event_Server_Del *e = event;
+
+    if (e->server != ctx->srv) return ECORE_CALLBACK_PASS_ON;
+
+    ctx->gone = EINA_TRUE;
+    ecore_main_loop_quit();
+    return ECORE_CALLBACK_PASS_ON;
+}
+
 static Eina_Bool
 _timeout_cb(void *data)
 {
@@ -93,37 +115,57 @@ _timeout_cb(void *data)
 bool
 ipc_client_send(const char *abs_path)
 {
+    return ipc_client_send_to(IPC_SERVER_NAME, IPC_PORT, abs_path,
+                              IPC_ACK_TIMEOUT);
+}
+
+bool
+ipc_client_send_to(const char *name, int port, const char *abs_path,
+                   double timeout)
+{
     Eina_Bool ack_received = EINA_FALSE;
 
     ecore_ipc_init();
 
     Ecore_Ipc_Server *srv =
         ecore_ipc_server_connect(ECORE_IPC_LOCAL_SYSTEM,
-                                 IPC_SERVER_NAME, IPC_PORT, NULL);
+                                 (char *)name, port, NULL);
     if (!srv)
     {
         ecore_ipc_shutdown();
         return false;   /* no instance running */
     }
 
+    Ecore_Timer *timer = NULL;
+    ClientWaitCtx ctx = { .ack = &ack_received, .timer = &timer,
+                          .srv = srv, .gone = EINA_FALSE };
+
+    /* Register before the first iteration: a failed dial can be
+     * reported (as SERVER_DEL) while flushing the connection below. */
+    Ecore_Event_Handler *hdl_dat =
+        ecore_event_handler_add(ECORE_IPC_EVENT_SERVER_DATA,
+                                _server_data_cb, &ctx);
+    Ecore_Event_Handler *hdl_del =
+        ecore_event_handler_add(ECORE_IPC_EVENT_SERVER_DEL,
+                                _server_del_cb, &ctx);
+
     /* Flush the connection before sending */
     ecore_main_loop_iterate();
 
-    int len = (int)strlen(abs_path);
-    ecore_ipc_server_send(srv, IPC_CMD_OPEN, 0, 0, 0, 0, abs_path, len);
+    if (!ctx.gone)
+    {
+        int len = (int)strlen(abs_path);
+        ecore_ipc_server_send(srv, IPC_CMD_OPEN, 0, 0, 0, 0, abs_path, len);
 
-    /* Block until ACK or 2-second timeout */
-    Ecore_Timer *timer = NULL;
-    timer = ecore_timer_add(2.0, _timeout_cb, &timer);
+        /* Block until ACK, connection loss, or timeout */
+        timer = ecore_timer_add(timeout, _timeout_cb, &timer);
 
-    ClientWaitCtx ctx = { .ack = &ack_received, .timer = &timer };
-    Ecore_Event_Handler *hdl =
-        ecore_event_handler_add(ECORE_IPC_EVENT_SERVER_DATA,
-                                _server_data_cb, &ctx);
+        timing_mark("ipc probe: connect returned a server handle, waiting for ACK");
+        ecore_main_loop_begin();
+    }
 
-    ecore_main_loop_begin();
-
-    ecore_event_handler_del(hdl);
+    ecore_event_handler_del(hdl_dat);
+    ecore_event_handler_del(hdl_del);
     if (timer) ecore_timer_del(timer);   /* NULL if _timeout_cb already
                                            * self-cancelled it via CANCEL */
     ecore_ipc_server_del(srv);

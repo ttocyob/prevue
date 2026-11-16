@@ -7,12 +7,24 @@
 #define IPC_CMD_OPEN  1   /* payload: absolute file path (no NUL) */
 #define IPC_CMD_ACK 2
 
+/* Seconds to wait for a running instance to acknowledge an OPEN */
+#define IPC_ACK_TIMEOUT 2.0
+
 /**
  * Try to connect to a running Prevue instance and send it abs_path.
  * Returns true if the message was delivered — caller should exit(0).
  * Returns false if no instance is running — caller should become the server.
  */
 bool ipc_client_send(const char *abs_path);
+
+/**
+ * Same as ipc_client_send(), with an explicit service name/port and ACK
+ * timeout (seconds). Returns as soon as the connection fails or closes,
+ * so a missing or stale socket does not cost the full timeout.
+ * Exposed for tests.
+ */
+bool ipc_client_send_to(const char *name, int port, const char *abs_path,
+                        double timeout);
 
 /**
  * Start the IPC server for this instance.

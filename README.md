@@ -50,6 +50,10 @@ Prevue can also be launched without an argument - it opens at a minimum window s
 
 Only one Prevue instance ever runs. Opening a file checks for a running instance via IPC and forwards the path to it rather than spawning a new window. The existing window resizes and re-fits to the new image.
 
+### Timing diagnostics
+
+Set `PREVUE_TIMING=1` to print per-stage timings (IPC probe, header read, decode, first frame) to stderr. Nothing is printed otherwise.
+
 Supported formats depend on the EFL loaders available on your system. Common formats include JPEG, PNG, GIF, WebP, and SVG. Video files with embedded thumbnails may also render depending on your EFL build.
 
 ## License

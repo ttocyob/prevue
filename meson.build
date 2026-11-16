@@ -25,3 +25,4 @@ meson.add_install_script('sh', '-c',
 
 subdir('src')
 subdir('data')
+subdir('tests')
