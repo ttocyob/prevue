@@ -1,5 +1,5 @@
 project('prevue', 'c', 
-        version : '0.1.2')
+        version : '0.1.3')
 
 efl_version = '>= 1.27.0'
 
