@@ -55,7 +55,8 @@ _client_data_cb(void *data, int type EINA_UNUSED, void *event)
     fprintf(stdout, "prevue: IPC received: %s\n", path);
 
     timing_mark("ipc: open request received");
-    image_replace(app, path);
+    if (!image_replace(app, path))
+        fprintf(stderr, "prevue: not a file: %s\n", path);
     timing_mark("ipc: image_replace done (image pending decode/render)");
 
     /* Raise the window to the top — the sender is waiting for us to appear */

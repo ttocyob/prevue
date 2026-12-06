@@ -1,4 +1,3 @@
-#include <sys/stat.h>
 #include <Elementary.h>
 #include <Ecore_File.h>
 #include "prevue.h"
@@ -7,13 +6,6 @@
 #include "ipc.h"
 #include "minimap.h"
 #include "timing.h"
-
-static Eina_Bool
-_path_is_file(const char *path)
-{
-    struct stat st;
-    return (stat(path, &st) == 0) && S_ISREG(st.st_mode);
-}
 
 static void
 _timing_first_render_cb(void *data, Evas *e, void *event_info EINA_UNUSED)
@@ -85,7 +77,7 @@ elm_main(int argc, char **argv)
         }
     }
 
-    if (argc > 1 && !_path_is_file(argv[1]))
+    if (argc > 1 && !image_path_is_file(argv[1]))
     {
          fprintf(stderr, "prevue: not a file: %s\n", argv[1]);
          return 1;

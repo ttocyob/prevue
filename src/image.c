@@ -1,3 +1,4 @@
+#include <sys/stat.h>
 #include "image.h"
 #include "minimap.h"
 #include "timing.h"
@@ -125,6 +126,13 @@ _mouse_up_cb(void *data, Evas *e EINA_UNUSED,
 /* ------------------------------------------------------------------ */
 /* Public API                                                           */
 /* ------------------------------------------------------------------ */
+
+bool
+image_path_is_file(const char *path)
+{
+    struct stat st;
+    return (stat(path, &st) == 0) && S_ISREG(st.st_mode);
+}
 
 bool
 image_is_edje(const char *path)
@@ -399,6 +407,8 @@ image_scale_update(PrevueApp *app, double scale)
 bool
 image_replace(PrevueApp *app, const char *abs_path)
 {
+    if (!image_path_is_file(abs_path)) return false;
+
     if (app->image)
     {
         evas_object_del(app->image);

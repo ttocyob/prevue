@@ -59,9 +59,19 @@ void image_free(ImageState *img);
 bool image_scale_update(PrevueApp *app, double scale);
 
 /**
+ * Check that a path names an existing regular file.
+ * Follows symlinks. Returns false for directories, missing
+ * paths, devices, sockets and broken links. Says nothing
+ * about whether the file is a loadable image.
+ */
+bool image_path_is_file(const char *path);
+
+/**
  * Replace the current image with a new file path.
- * Frees the old ImageState, loads the new one, fits the window,
- * and recalcs. Called by the IPC handler when a new file arrives.
+ * Returns false without touching the current image if the
+ * path is not a regular file. Otherwise frees the old
+ * ImageState, loads the new one, fits the window, and
+ * recalcs. Called by the IPC handler when a new file arrives.
  */
 bool image_replace(PrevueApp *app, const char *abs_path);
 
