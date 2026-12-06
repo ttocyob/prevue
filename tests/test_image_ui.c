@@ -184,6 +184,69 @@ test_replace_rejects_directory(const char *png)
     _app_free(app);
 }
 
+/* A regular file that cannot be loaded (text, or a bogus .edj) must leave
+ * the current image, title and view in place; a later good file still loads. */
+static void
+_write_file(const char *path, const char *text)
+{
+    FILE *f = fopen(path, "w");
+    CHECK(f != NULL, "fopen %s", path);
+    if (f) { fputs(text, f); fclose(f); }
+}
+
+static void
+_check_replace_fails_keeps_old(PrevueApp *app, const char *bad, const char *png)
+{
+    Evas_Object *image = app->image;
+    ImageState  *img   = app->img;
+    double zoom = img->zoom, pan_x = img->pan_x, pan_y = img->pan_y;
+    char *title = strdup(elm_win_title_get(app->win));
+
+    CHECK(!image_replace(app, bad), "image_replace(%s) returned true", bad);
+    CHECK(app->image == image, "%s: app->image changed", bad);
+    CHECK(app->img == img, "%s: app->img changed", bad);
+    if (app->img == img)
+    {
+        CHECK(img->path && !strcmp(img->path, png), "%s: path changed", bad);
+        CHECK(img->zoom == zoom && img->pan_x == pan_x && img->pan_y == pan_y,
+              "%s: view state changed", bad);
+    }
+    CHECK(!strcmp(elm_win_title_get(app->win), title), "%s: title changed", bad);
+    CHECK(app->image && evas_object_visible_get(app->image),
+          "%s: old image no longer visible", bad);
+    free(title);
+}
+
+static void
+test_replace_keeps_old_on_load_failure(const char *png)
+{
+    PrevueApp *app = _app_new();
+
+    CHECK(image_load(app, png), "load %s", png);
+    image_window_fit(app);
+    image_recalc(app);
+    _settle(app);
+
+    char dir[] = "/tmp/prevue-test-bad-XXXXXX";
+    CHECK(mkdtemp(dir) != NULL, "mkdtemp");
+    char txt[256], edj[256];
+    snprintf(txt, sizeof(txt), "%s/notes.txt", dir);
+    snprintf(edj, sizeof(edj), "%s/bogus.edj", dir);
+    _write_file(txt, "just some notes\n");
+    _write_file(edj, "not an edje file\n");
+
+    _check_replace_fails_keeps_old(app, txt, png);
+    _check_replace_fails_keeps_old(app, edj, png);
+
+    CHECK(image_replace(app, png), "replace with good file after failures");
+    CHECK(app->image && app->img, "no image after good replace");
+
+    unlink(txt);
+    unlink(edj);
+    rmdir(dir);
+    _app_free(app);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -200,6 +263,7 @@ main(int argc, char **argv)
     test_edje_load(argv[2]);
     test_scale_update_keeps_zoom(argv[1]);
     test_replace_rejects_directory(argv[1]);
+    test_replace_keeps_old_on_load_failure(argv[1]);
 
     elm_shutdown();
 

@@ -55,12 +55,16 @@ _client_data_cb(void *data, int type EINA_UNUSED, void *event)
     fprintf(stdout, "prevue: IPC received: %s\n", path);
 
     timing_mark("ipc: open request received");
-    if (!image_replace(app, path))
-        fprintf(stderr, "prevue: not a file: %s\n", path);
-    timing_mark("ipc: image_replace done (image pending decode/render)");
+    if (image_replace(app, path))
+    {
+        timing_mark("ipc: image_replace done (image pending decode/render)");
 
-    /* Raise the window to the top — the sender is waiting for us to appear */
-    elm_win_raise(app->win);
+        /* Raise the window to the top — the sender is waiting for us to appear.
+         * Skipped on failure: the window still shows the old image. */
+        elm_win_raise(app->win);
+    }
+    else
+        fprintf(stderr, "prevue: not a file: %s\n", path);
 
     /* ACK — unblocks the client's main loop */
     ecore_ipc_client_send(e->client, IPC_CMD_ACK, 0, 0, 0, 0, NULL, 0);

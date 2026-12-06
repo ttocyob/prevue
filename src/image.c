@@ -169,8 +169,11 @@ _edje_size_get(Evas_Object *img_obj, int *w, int *h)
     *h = EDJE_DEFAULT_H;
 }
 
-bool
-image_load(PrevueApp *app, const char *abs_path)
+/* Everything that can fail. Builds a hidden elm_image and its ImageState
+ * without touching app->image, app->img or the window. */
+static bool
+_image_build(PrevueApp *app, const char *abs_path,
+             Evas_Object **obj_out, ImageState **state_out)
 {
     char *group = NULL;
 
@@ -237,6 +240,15 @@ image_load(PrevueApp *app, const char *abs_path)
     s->orig_w = w;
     s->orig_h = h;
 
+    *obj_out   = img_obj;
+    *state_out = s;
+    return true;
+}
+
+/* Cannot fail: wire the built object into the window and make it current. */
+static void
+_image_commit(PrevueApp *app, Evas_Object *img_obj, ImageState *s)
+{
     /* The wheel callback lives on the window, which outlives each image:
      * drop any previous registration so image_replace() doesn't stack
      * them (N stacked callbacks = N zoom steps per wheel notch). */
@@ -256,16 +268,25 @@ image_load(PrevueApp *app, const char *abs_path)
     app->image = img_obj;
     app->img   = s;
 
-    const char *base = strrchr(abs_path, '/');
+    const char *base = strrchr(s->path, '/');
     char title[PATH_MAX * 2 + 32];
-    if (group)
-        snprintf(title, sizeof(title), "(%dx%d) %s [%s]", w, h,
-                 base ? base + 1 : abs_path, group);
+    if (s->group)
+        snprintf(title, sizeof(title), "(%dx%d) %s [%s]", s->orig_w, s->orig_h,
+                 base ? base + 1 : s->path, s->group);
     else
-        snprintf(title, sizeof(title), "(%dx%d) %s", w, h,
-                 base ? base + 1 : abs_path);
+        snprintf(title, sizeof(title), "(%dx%d) %s", s->orig_w, s->orig_h,
+                 base ? base + 1 : s->path);
     elm_win_title_set(app->win, title);
+}
 
+bool
+image_load(PrevueApp *app, const char *abs_path)
+{
+    Evas_Object *obj;
+    ImageState  *s;
+
+    if (!_image_build(app, abs_path, &obj, &s)) return false;
+    _image_commit(app, obj, s);
     return true;
 }
 
@@ -409,6 +430,11 @@ image_replace(PrevueApp *app, const char *abs_path)
 {
     if (!image_path_is_file(abs_path)) return false;
 
+    /* Build the new image first: if it fails, the old one stays untouched. */
+    Evas_Object *obj;
+    ImageState  *s;
+    if (!_image_build(app, abs_path, &obj, &s)) return false;
+
     if (app->image)
     {
         evas_object_del(app->image);
@@ -417,9 +443,9 @@ image_replace(PrevueApp *app, const char *abs_path)
     image_free(app->img);
     app->img = NULL;
 
-    minimap_free(app);   /* important: destroy old minimap before loading new image */
+    minimap_free(app);   /* important: destroy old minimap before showing new image */
 
-    if (!image_load(app, abs_path)) return false;
+    _image_commit(app, obj, s);
 
     app->img->zoom  = 1.0;
     app->img->pan_x = 0.0;

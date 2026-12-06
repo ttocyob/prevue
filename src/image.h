@@ -68,10 +68,12 @@ bool image_path_is_file(const char *path);
 
 /**
  * Replace the current image with a new file path.
- * Returns false without touching the current image if the
- * path is not a regular file. Otherwise frees the old
- * ImageState, loads the new one, fits the window, and
- * recalcs. Called by the IPC handler when a new file arrives.
+ * Returns false and keeps the current image, minimap and title
+ * if the path is not a regular file or image_load() cannot load
+ * it. The new image is built first; only on success is the old
+ * ImageState freed and the new one swapped in, the window fitted
+ * and the view recalculated. Called by the IPC handler when a new
+ * file arrives.
  */
 bool image_replace(PrevueApp *app, const char *abs_path);
 
