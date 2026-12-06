@@ -1,6 +1,10 @@
 version_h = vcs_tag(
   input    : 'prevue_version.h.in',
   output   : 'prevue_version.h',
+  # "git describe" minus the leading "v", so git builds print 0.1.4 /
+  # 0.1.4-3-gabc1234, matching the tarball fallback. A failing git (no .git
+  # directory) must fail the whole command so the fallback is used.
+  command  : ['sh', '-c', 'd=$(git describe) && echo "${d#v}"'],
   fallback : meson.project_version(),
 )
 
