@@ -2,6 +2,8 @@
  * argv[1]: a PNG image, argv[2]: an .edj with group "prevue/minimap". */
 
 #include "prevue.h"
+#include <unistd.h>
+#include <stdlib.h>
 #include <Ecore_Input.h>
 #include <Ecore_Evas.h>
 #include "image.h"
@@ -144,6 +146,44 @@ test_scale_update_keeps_zoom(const char *png)
     _app_free(app);
 }
 
+/* image_replace() on a path that is not a regular file must fail without
+ * touching the image that is already showing. */
+static void
+test_replace_rejects_directory(const char *png)
+{
+    PrevueApp *app = _app_new();
+
+    CHECK(image_load(app, png), "load %s", png);
+    image_window_fit(app);
+    image_recalc(app);
+    _settle(app);
+
+    Evas_Object *image = app->image;
+    ImageState  *img   = app->img;
+    double zoom = img->zoom, pan_x = img->pan_x, pan_y = img->pan_y;
+    CHECK(image && img, "no image after load");
+
+    char dir[] = "/tmp/prevue-test-dir-XXXXXX";
+    CHECK(mkdtemp(dir) != NULL, "mkdtemp");
+
+    CHECK(!image_replace(app, dir), "image_replace(directory) returned true");
+    CHECK(app->image == image, "app->image changed: %p -> %p",
+          (void *)image, (void *)app->image);
+    CHECK(app->img == img, "app->img changed: %p -> %p",
+          (void *)img, (void *)app->img);
+    if (app->img == img)
+    {
+        CHECK(img->path && !strcmp(img->path, png), "path changed");
+        CHECK(img->zoom == zoom && img->pan_x == pan_x && img->pan_y == pan_y,
+              "view state changed");
+    }
+    CHECK(app->image && evas_object_evas_get(app->image),
+          "app->image no longer a live object");
+
+    rmdir(dir);
+    _app_free(app);
+}
+
 int
 main(int argc, char **argv)
 {
@@ -159,6 +199,7 @@ main(int argc, char **argv)
     test_wheel_after_replace(argv[1]);
     test_edje_load(argv[2]);
     test_scale_update_keeps_zoom(argv[1]);
+    test_replace_rejects_directory(argv[1]);
 
     elm_shutdown();
 
