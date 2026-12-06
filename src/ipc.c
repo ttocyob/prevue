@@ -64,7 +64,7 @@ _client_data_cb(void *data, int type EINA_UNUSED, void *event)
         elm_win_raise(app->win);
     }
     else
-        fprintf(stderr, "prevue: not a file: %s\n", path);
+        fprintf(stderr, "prevue: cannot open: %s\n", path);
 
     /* ACK — unblocks the client's main loop */
     ecore_ipc_client_send(e->client, IPC_CMD_ACK, 0, 0, 0, 0, NULL, 0);
